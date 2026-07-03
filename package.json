@@ -1,0 +1,12 @@
+{
+  "name": "crowdfunding",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "lite-server"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.22.19",
+    "lite-server": "^2.6.1"
+  }
+}

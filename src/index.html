@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>区块链众筹平台</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.7.0/dist/ethers.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+    header { background: #1a1d2e; border-bottom: 1px solid #2d3748; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+    .logo { font-size: 1.25rem; font-weight: 700; color: #7c3aed; letter-spacing: -0.5px; }
+    .logo span { color: #a78bfa; }
+    #connectBtn { background: #7c3aed; color: white; border: none; padding: 0.5rem 1.25rem; border-radius: 8px; cursor: pointer; font-size: 0.875rem; font-weight: 600; transition: background 0.2s; }
+    #connectBtn:hover { background: #6d28d9; }
+    #walletInfo { font-size: 0.8rem; color: #94a3b8; margin-top: 2px; text-align: right; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+    .tabs { display: flex; gap: 4px; margin-bottom: 2rem; background: #1a1d2e; padding: 4px; border-radius: 10px; width: fit-content; }
+    .tab { padding: 0.5rem 1.25rem; border-radius: 7px; cursor: pointer; font-size: 0.875rem; color: #94a3b8; transition: all 0.2s; border: none; background: transparent; }
+    .tab.active { background: #7c3aed; color: white; font-weight: 600; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card { background: #1a1d2e; border: 1px solid #2d3748; border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; }
+    .card h3 { font-size: 1rem; font-weight: 600; margin-bottom: 1rem; color: #e2e8f0; }
+    .form-group { margin-bottom: 1rem; }
+    label { display: block; font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.35rem; font-weight: 500; }
+    input, textarea { width: 100%; background: #0f1117; border: 1px solid #2d3748; border-radius: 8px; padding: 0.6rem 0.875rem; color: #e2e8f0; font-size: 0.875rem; outline: none; transition: border-color 0.2s; }
+    input:focus, textarea:focus { border-color: #7c3aed; }
+    textarea { resize: vertical; min-height: 80px; }
+    .btn { background: #7c3aed; color: white; border: none; padding: 0.65rem 1.5rem; border-radius: 8px; cursor: pointer; font-size: 0.875rem; font-weight: 600; transition: background 0.2s; width: 100%; }
+    .btn:hover { background: #6d28d9; }
+    .btn:disabled { background: #374151; color: #6b7280; cursor: not-allowed; }
+    .btn-outline { background: transparent; border: 1px solid #7c3aed; color: #a78bfa; }
+    .btn-outline:hover { background: #7c3aed22; }
+    .btn-sm { padding: 0.4rem 0.9rem; font-size: 0.8rem; width: auto; }
+    .project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+    .project-card { background: #1a1d2e; border: 1px solid #2d3748; border-radius: 12px; padding: 1.25rem; transition: border-color 0.2s; }
+    .project-card:hover { border-color: #7c3aed; }
+    .project-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem; }
+    .project-name { font-size: 1rem; font-weight: 600; }
+    .badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 99px; font-weight: 600; }
+    .badge-active { background: #064e3b; color: #6ee7b7; }
+    .badge-success { background: #1e3a5f; color: #93c5fd; }
+    .badge-failed { background: #3b1f1f; color: #fca5a5; }
+    .project-desc { font-size: 0.8rem; color: #94a3b8; margin-bottom: 1rem; line-height: 1.5; }
+    .progress-wrap { background: #0f1117; border-radius: 99px; height: 6px; margin-bottom: 0.5rem; overflow: hidden; }
+    .progress-fill { height: 6px; border-radius: 99px; background: linear-gradient(90deg, #7c3aed, #a78bfa); transition: width 0.5s; }
+    .stats { display: flex; justify-content: space-between; font-size: 0.78rem; color: #94a3b8; margin-bottom: 1rem; }
+    .stat-val { font-weight: 600; color: #e2e8f0; }
+    .project-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .donor-list { font-size: 0.75rem; color: #64748b; margin-top: 0.75rem; }
+    .donor-item { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #1e2535; }
+    .donor-addr { font-family: monospace; }
+    .early-badge { color: #fbbf24; font-size: 0.65rem; }
+    #toast { position: fixed; bottom: 2rem; right: 2rem; background: #1a1d2e; border: 1px solid #2d3748; border-radius: 10px; padding: 0.875rem 1.25rem; font-size: 0.875rem; max-width: 320px; display: none; z-index: 999; box-shadow: 0 8px 30px rgba(0,0,0,0.4); }
+    #toast.show { display: block; }
+    #toast.success { border-color: #059669; color: #6ee7b7; }
+    #toast.error { border-color: #dc2626; color: #fca5a5; }
+    #toast.info { border-color: #7c3aed; color: #a78bfa; }
+    .empty { text-align: center; padding: 3rem; color: #4b5563; }
+    .empty-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 100; }
+    .modal-overlay.show { display: flex; }
+    .modal { background: #1a1d2e; border: 1px solid #2d3748; border-radius: 16px; padding: 1.75rem; width: 100%; max-width: 400px; }
+    .modal h3 { margin-bottom: 1rem; }
+    .modal-close { float: right; background: none; border: none; color: #94a3b8; cursor: pointer; font-size: 1.2rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">ChainFund</div>
+  <div>
+    <button id="connectBtn" onclick="connectWallet()">连接 MetaMask</button>
+    <div id="walletInfo"></div>
+  </div>
+</header>
+
+<div id="toast"></div>
+
+<div class="modal-overlay" id="donateModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">x</button>
+    <h3>向项目捐款</h3>
+    <p id="modalProjectName" style="color:#a78bfa; font-size:0.875rem; margin-bottom:1rem;"></p>
+    <div class="form-group">
+      <label>捐款金额（ETH）</label>
+      <input type="number" id="donateAmount" placeholder="例如：0.1" step="0.01" min="0.001" />
+    </div>
+    <button class="btn" onclick="confirmDonate()">确认捐款</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('projects')">所有项目</button>
+    <button class="tab" onclick="switchTab('create')">发起项目</button>
+    <button class="tab" onclick="switchTab('mine')">我的项目</button>
+  </div>
+
+  <div class="panel active" id="panel-projects">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+      <div style="font-size:0.875rem; color:#94a3b8;">点击项目卡片查看捐赠者列表</div>
+      <button class="btn btn-outline btn-sm" onclick="loadProjects()">刷新</button>
+    </div>
+    <div class="project-grid" id="projectGrid">
+      <div class="empty"><div class="empty-icon"></div><div>请先连接 MetaMask 钱包</div></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-create">
+    <div class="card" style="max-width:520px;">
+      <h3>发起新众筹项目</h3>
+      <div class="form-group">
+        <label>项目名称</label>
+        <input type="text" id="projName" placeholder="输入项目名称" />
+      </div>
+      <div class="form-group">
+        <label>项目描述</label>
+        <textarea id="projDesc" placeholder="描述你的项目目标..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>目标金额（ETH）</label>
+        <input type="number" id="projGoal" placeholder="例如：1.5" step="0.1" min="0.001" />
+      </div>
+      <div class="form-group">
+        <label>持续天数（1~365）</label>
+        <input type="number" id="projDays" placeholder="例如：30" min="1" max="365" />
+      </div>
+      <button class="btn" onclick="createProject()">发布项目</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-mine">
+    <div class="project-grid" id="mineGrid">
+      <div class="empty"><div class="empty-icon"></div><div>请先连接钱包</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const CONTRACT_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+const ABI = [
+  "function projectCount() view returns (uint256)",
+  "function createProject(string,string,uint256,uint256) external",
+  "function donate(uint256) external payable",
+  "function endProject(uint256) external",
+  "function withdrawFunds(uint256) external",
+  "function refund(uint256) external",
+  "function releaseMilestone(uint256,uint256) external",
+  "function getProject(uint256) view returns (uint256,address,string,string,uint256,uint256,uint256,bool,bool,uint256,uint256)",
+  "function getMilestones(uint256) view returns (uint256[],uint256[],bool[])",
+  "function getDonors(uint256) view returns (address[])",
+  "function getDonation(uint256,address) view returns (uint256)",
+  "function getEarlyDonors(uint256) view returns (address[])",
+];
+
+let provider, signer, contract, userAddress;
+let donateTargetId = null;
+
+async function connectWallet() {
+  if (!window.ethereum) { showToast("请先安装 MetaMask！", "error"); return; }
+  try {
+    provider = new ethers.BrowserProvider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    signer = await provider.getSigner();
+    userAddress = await signer.getAddress();
+    contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+    document.getElementById("connectBtn").textContent = "已连接";
+    document.getElementById("connectBtn").disabled = true;
+    document.getElementById("walletInfo").textContent = userAddress.slice(0,6) + "..." + userAddress.slice(-4);
+    showToast("钱包连接成功！", "success");
+    loadProjects();
+  } catch (e) { showToast("连接失败：" + e.message, "error"); }
+}
+
+async function loadProjects(targetGrid = "projectGrid", filterFn = null) {
+  if (!contract) return;
+  const grid = document.getElementById(targetGrid);
+  grid.innerHTML = "<div class='empty'><div>加载中...</div></div>";
+  try {
+    const count = Number(await contract.projectCount());
+    if (count === 0) { grid.innerHTML = "<div class='empty'><div>还没有项目，去发起第一个吧！</div></div>"; return; }
+    const cards = [];
+    for (let i = 0; i < count; i++) {
+      const p = await contract.getProject(i);
+      const project = { id: Number(p[0]), creator: p[1], name: p[2], description: p[3], goalAmount: p[4], raisedAmount: p[5], deadline: Number(p[6]), ended: p[7], goalReached: p[8], donorCount: Number(p[9]), releasedAmount: p[10] };
+      if (!filterFn || filterFn(project)) cards.push(renderProjectCard(project));
+    }
+    grid.innerHTML = cards.length ? cards.join("") : "<div class='empty'><div>没有符合条件的项目</div></div>";
+  } catch (e) { grid.innerHTML = "<div class='empty'><div>加载失败，请检查合约地址和网络</div></div>"; console.error(e); }
+}
+
+function renderProjectCard(p) {
+  const now = Math.floor(Date.now() / 1000);
+  const goalEth = ethers.formatEther(p.goalAmount);
+  const raisedEth = ethers.formatEther(p.raisedAmount);
+  const pct = Math.min(100, (Number(raisedEth) / Number(goalEth) * 100)).toFixed(1);
+  const daysLeft = Math.max(0, Math.ceil((p.deadline - now) / 86400));
+  const isCreator = userAddress && p.creator.toLowerCase() === userAddress.toLowerCase();
+  const deadlinePassed = now >= p.deadline;
+  let statusBadge, actions = "";
+  if (!p.ended) {
+    statusBadge = `<span class="badge badge-active">进行中</span>`;
+    if (deadlinePassed) actions += `<button class="btn btn-outline btn-sm" onclick="endProject(${p.id})">结束项目</button>`;
+    else actions += `<button class="btn btn-sm" onclick="openDonate(${p.id}, '${p.name}')">捐款</button>`;
+  } else if (p.goalReached) {
+    statusBadge = `<span class="badge badge-success">筹款成功</span>`;
+    if (isCreator) actions += `<button class="btn btn-sm" onclick="withdrawFunds(${p.id})">提取资金</button>`;
+  } else {
+    statusBadge = `<span class="badge badge-failed">筹款失败</span>`;
+    actions += `<button class="btn btn-outline btn-sm" onclick="refund(${p.id})">申请退款</button>`;
+  }
+  return `<div class="project-card" id="card-${p.id}">
+    <div class="project-header"><div class="project-name">${escHtml(p.name)}</div>${statusBadge}</div>
+    <div class="project-desc">${escHtml(p.description)}</div>
+    <div class="progress-wrap"><div class="progress-fill" style="width:${pct}%"></div></div>
+    <div class="stats">
+      <div><div class="stat-val">${Number(raisedEth).toFixed(4)} ETH</div>已筹金额</div>
+      <div><div class="stat-val">${Number(goalEth).toFixed(4)} ETH</div>目标金额</div>
+      <div><div class="stat-val">${pct}%</div>完成度</div>
+      <div><div class="stat-val">${p.ended ? "已结束" : daysLeft + "天"}</div>${p.ended ? "" : "剩余"}</div>
+    </div>
+    <div class="stats">
+      <div>捐赠者：<span class="stat-val">${p.donorCount}</span> 人</div>
+      <div style="font-size:0.72rem;color:#4b5563;font-family:monospace">发起人：${p.creator.slice(0,6)}...${p.creator.slice(-4)}</div>
+    </div>
+    <div class="project-actions">${actions}<button class="btn btn-outline btn-sm" onclick="toggleDonors(${p.id})">查看捐赠者</button></div>
+    <div id="donors-${p.id}" class="donor-list" style="display:none"></div>
+  </div>`;
+}
+
+async function toggleDonors(id) {
+  const el = document.getElementById(`donors-${id}`);
+  if (el.style.display === "block") { el.style.display = "none"; return; }
+  el.style.display = "block";
+  el.innerHTML = "加载中...";
+  try {
+    const donors = await contract.getDonors(id);
+    const early = await contract.getEarlyDonors(id);
+    const earlySet = new Set(early.map(a => a.toLowerCase()));
+    if (donors.length === 0) { el.innerHTML = "<div style='color:#4b5563'>暂无捐赠者</div>"; return; }
+    let html = "";
+    for (const addr of donors) {
+      const amt = await contract.getDonation(id, addr);
+      const isEarly = earlySet.has(addr.toLowerCase());
+      html += `<div class="donor-item"><span class="donor-addr">${addr.slice(0,8)}...${addr.slice(-6)}</span><span>${isEarly ? '<span class="early-badge">早期</span> ' : ""}${Number(ethers.formatEther(amt)).toFixed(4)} ETH</span></div>`;
+    }
+    el.innerHTML = html;
+  } catch (e) { el.innerHTML = "加载失败"; }
+}
+
+async function createProject() {
+  if (!contract) { showToast("请先连接钱包", "error"); return; }
+  const name = document.getElementById("projName").value.trim();
+  const desc = document.getElementById("projDesc").value.trim();
+  const goal = document.getElementById("projGoal").value;
+  const days = document.getElementById("projDays").value;
+  if (!name || !desc || !goal || !days) { showToast("请填写所有字段", "error"); return; }
+  try {
+    showToast("交易提交中，请在 MetaMask 确认...", "info");
+    const tx = await contract.createProject(name, desc, ethers.parseEther(goal), days);
+    await tx.wait();
+    showToast("项目创建成功！", "success");
+    ["projName","projDesc","projGoal","projDays"].forEach(id => document.getElementById(id).value = "");
+    switchTab("projects");
+    loadProjects();
+  } catch (e) { showToast("创建失败：" + (e.reason || e.message), "error"); }
+}
+
+function openDonate(id, name) {
+  donateTargetId = id;
+  document.getElementById("modalProjectName").textContent = name;
+  document.getElementById("donateAmount").value = "";
+  document.getElementById("donateModal").classList.add("show");
+}
+function closeModal() { document.getElementById("donateModal").classList.remove("show"); }
+
+async function confirmDonate() {
+  if (!contract) return;
+  const amt = document.getElementById("donateAmount").value;
+  if (!amt || Number(amt) <= 0) { showToast("请输入有效金额", "error"); return; }
+  try {
+    showToast("交易提交中...", "info");
+    const tx = await contract.donate(donateTargetId, { value: ethers.parseEther(amt) });
+    await tx.wait();
+    closeModal();
+    showToast("捐款成功！", "success");
+    loadProjects();
+  } catch (e) { showToast("捐款失败：" + (e.reason || e.message), "error"); }
+}
+
+async function endProject(id) {
+  if (!contract) return;
+  try {
+    showToast("正在结束项目...", "info");
+    const tx = await contract.endProject(id);
+    await tx.wait();
+    showToast("项目已结束！", "success");
+    loadProjects();
+  } catch (e) { showToast("失败：" + (e.reason || e.message), "error"); }
+}
+
+async function withdrawFunds(id) {
+  if (!contract) return;
+  try {
+    showToast("正在提取资金...", "info");
+    const tx = await contract.withdrawFunds(id);
+    await tx.wait();
+    showToast("资金提取成功！", "success");
+    loadProjects();
+  } catch (e) { showToast("失败：" + (e.reason || e.message), "error"); }
+}
+
+async function refund(id) {
+  if (!contract) return;
+  try {
+    showToast("正在申请退款...", "info");
+    const tx = await contract.refund(id);
+    await tx.wait();
+    showToast("退款成功！", "success");
+    loadProjects();
+  } catch (e) { showToast("失败：" + (e.reason || e.message), "error"); }
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach((t, i) => {
+    t.classList.toggle("active", ["projects","create","mine"][i] === name);
+  });
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.getElementById("panel-" + name).classList.add("active");
+  if (name === "mine" && contract) loadProjects("mineGrid", p => p.creator.toLowerCase() === userAddress?.toLowerCase());
+}
+
+function showToast(msg, type = "info") {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = `show ${type}`;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove("show"), 3500);
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+</script>
+</body>
+</html>
